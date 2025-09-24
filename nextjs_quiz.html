@@ -1,0 +1,193 @@
+<script type="text/javascript">
+  var gk_isXlsx = false;
+  var gk_xlsxFileLookup = {};
+  var gk_fileData = {};
+  function filledCell(cell) {
+    return cell !== "" && cell != null;
+  }
+  function loadFileData(filename) {
+    if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+      try {
+        var workbook = XLSX.read(gk_fileData[filename], { type: "base64" });
+        var firstSheetName = workbook.SheetNames[0];
+        var worksheet = workbook.Sheets[firstSheetName];
+
+        // Convert sheet to JSON to filter blank rows
+        var jsonData = XLSX.utils.sheet_to_json(worksheet, {
+          header: 1,
+          blankrows: false,
+          defval: "",
+        });
+        // Filter out blank rows (rows where all cells are empty, null, or undefined)
+        var filteredData = jsonData.filter((row) => row.some(filledCell));
+
+        // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+        var headerRowIndex = filteredData.findIndex(
+          (row, index) =>
+            row.filter(filledCell).length >=
+            filteredData[index + 1]?.filter(filledCell).length
+        );
+        // Fallback
+        if (headerRowIndex === -1 || headerRowIndex > 25) {
+          headerRowIndex = 0;
+        }
+
+        // Convert filtered JSON back to CSV
+        var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+        csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+        return csv;
+      } catch (e) {
+        console.error(e);
+        return "";
+      }
+    }
+    return gk_fileData[filename] || "";
+  }
+</script>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Next.js Quiz Game</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="text/babel">
+      const questions = [
+        {
+          question:
+            "What is the primary benefit of Next.js Server-Side Rendering (SSR)?",
+          options: [
+            "Faster initial page load",
+            "Improved SEO",
+            "Reduced server costs",
+            "Simplified deployment",
+          ],
+          correct: 1,
+        },
+        {
+          question:
+            "Which Next.js feature allows static pages to be updated incrementally?",
+          options: [
+            "Static Site Generation (SSG)",
+            "Server-Side Rendering (SSR)",
+            "Incremental Static Regeneration (ISR)",
+            "Client-Side Rendering (CSR)",
+          ],
+          correct: 2,
+        },
+        {
+          question: "What is the purpose of API Routes in Next.js?",
+          options: [
+            "To handle frontend routing",
+            "To create backend endpoints",
+            "To optimize images",
+            "To manage static assets",
+          ],
+          correct: 1,
+        },
+        {
+          question: "What router was introduced in Next.js 13?",
+          options: [
+            "Pages Router",
+            "App Router",
+            "Dynamic Router",
+            "Static Router",
+          ],
+          correct: 1,
+        },
+      ];
+
+      function QuizApp() {
+        const [currentQuestion, setCurrentQuestion] = React.useState(0);
+        const [score, setScore] = React.useState(0);
+        const [showResult, setShowResult] = React.useState(false);
+        const [selectedOption, setSelectedOption] = React.useState(null);
+
+        const handleAnswer = (index) => {
+          setSelectedOption(index);
+          if (index === questions[currentQuestion].correct) {
+            setScore(score + 1);
+          }
+          setTimeout(() => {
+            if (currentQuestion + 1 < questions.length) {
+              setCurrentQuestion(currentQuestion + 1);
+              setSelectedOption(null);
+            } else {
+              setShowResult(true);
+            }
+          }, 500);
+        };
+
+        const restartQuiz = () => {
+          setCurrentQuestion(0);
+          setScore(0);
+          setShowResult(false);
+          setSelectedOption(null);
+        };
+
+        return (
+          <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+            <div className="bg-white p-6 rounded-lg shadow-lg max-w-md w-full">
+              <h1 className="text-2xl font-bold text-center mb-4">
+                Next.js Quiz Challenge
+              </h1>
+              {showResult ? (
+                <div className="text-center">
+                  <h2 className="text-xl font-semibold mb-2">
+                    Your Score: {score} / {questions.length}
+                  </h2>
+                  <p className="mb-4">
+                    {score === questions.length
+                      ? "Perfect score! You're a Next.js pro! 🎉"
+                      : "Great job! Try again to improve your score! 🚀"}
+                  </p>
+                  <button
+                    onClick={restartQuiz}
+                    className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+                  >
+                    Restart Quiz
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <h2 className="text-lg font-medium mb-4">
+                    Question {currentQuestion + 1} of {questions.length}
+                  </h2>
+                  <p className="text-base mb-4">
+                    {questions[currentQuestion].question}
+                  </p>
+                  <div className="space-y-2">
+                    {questions[currentQuestion].options.map((option, index) => (
+                      <button
+                        key={index}
+                        onClick={() => handleAnswer(index)}
+                        disabled={selectedOption !== null}
+                        className={`w-full text-left p-3 rounded ${
+                          selectedOption === index
+                            ? index === questions[currentQuestion].correct
+                              ? "bg-green-100"
+                              : "bg-red-100"
+                            : "bg-gray-100 hover:bg-gray-200"
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.render(<QuizApp />, document.getElementById("root"));
+    </script>
+  </body>
+</html>
